@@ -150,7 +150,7 @@ def find_continuous_segments(nums: list, segment_len=49, use_remaining_frames=Fa
 
 def process_one_scene(task, EXPORT_DIR, config):
     VID_SEG_LEN = 49
-    ERR_PATH = os.path.join(EXPORT_DIR, "logs/errors.txt")
+    ERR_PATH = "logs/errors.txt"
     scene_dir, split, scene_name = task
     # data_dir = os.path.join(ROOT_DIR, split)
     # scene_dir = os.path.join(data_dir, scene_name)
@@ -159,16 +159,20 @@ def process_one_scene(task, EXPORT_DIR, config):
     if not os.path.exists(images_dir):
         images_dir = os.path.join(scene_dir, "images")
     traj_path = os.path.join(scene_dir, "cameras.json")
-    cam_seg_tags_path = os.path.join(EXPORT_DIR, split, scene_name, "tags", "camera_tags.json")
+    # tags 디렉토리명은 config 로 바꿀 수 있다 (기본 "tags"). 기존 산출물을 덮지 않고
+    # 다른 설정으로 재태깅해 비교할 때 tags_dirname: tag_tmp 처럼 지정한다.
+    tags_dirname = config.get("tags_dirname", "tags")
+    tags_filename = config.get("tags_filename", "camera_tags.json")
+    cam_seg_tags_path = os.path.join(EXPORT_DIR, split, scene_name, tags_dirname, tags_filename)
 
     os.makedirs(os.path.dirname(ERR_PATH), exist_ok=True)
 
-    traj_all = load_traj(traj_path)
-
     saved_prompt_path = os.path.join(EXPORT_DIR, split, scene_name, config["prompt_filename"])
     if os.path.exists(saved_prompt_path):
-        os.remove(saved_prompt_path)
-    
+        # os.remove(saved_prompt_path)
+        return
+
+    traj_all = load_traj(traj_path)    
 
     cam_tags_per_seg = {}
     if os.path.exists(cam_seg_tags_path):
@@ -189,7 +193,15 @@ def process_one_scene(task, EXPORT_DIR, config):
 
     # _, segments_idx = find_continuous_segments(img_num_list, segment_len=config["segment_length"], use_remaining_frames=False)
 
-    cam_ranges = [(i*seg_len, (i + 1) * seg_len) for i in range(0, len(traj_all) // seg_len)]
+    # stride 기본값 = seg_len (비중첩). segment_stride: 48 처럼 주면 [0,49),[48,97),...
+    # 처럼 1프레임 겹치는 AR 용 grid 가 된다.
+    stride = int(config.get("segment_stride") or seg_len)
+    n_frames = len(traj_all)
+    if stride == seg_len:
+        cam_ranges = [(i*seg_len, (i + 1) * seg_len) for i in range(0, n_frames // seg_len)]
+    else:
+        n_seg = 0 if n_frames < seg_len else (n_frames - seg_len) // stride + 1
+        cam_ranges = [(i*stride, i*stride + seg_len) for i in range(n_seg)]
 
     # cam_range_path = os.path.join(scene_dir, "valid_camera_ranges.json")
     # cam_ranges = json.load(open(cam_range_path, "r"))["valid_camera_ranges"]
@@ -199,8 +211,6 @@ def process_one_scene(task, EXPORT_DIR, config):
     for seg_idx, (seg_start_idx, seg_end_idx) in enumerate(cam_ranges):
         seg_idx_str = str(seg_idx)
         traj = traj_all[seg_start_idx: seg_end_idx]
-
-        print(len(traj))
         
         try:
             # ===== Tagging =====
@@ -355,28 +365,87 @@ def get_process_time(config, sample_num=500):
 def launch_captioning(config: DictConfig):
     print(config)
 
-    # root_dir = "/NHNHOME/WORKSPACE/0226010013_A/cympyc1785/caption/GenDoP/WorldTraj/scenesplat/scenes"
-    export_dir = "/NHNHOME/WORKSPACE/0226010013_A/cympyc1785/caption/GenDoP/WorldTraj/scenesplat/scenes"
+    # root_dir = "/data1/cympyc1785/caption/GenDoP/tartanair_output"
+    # export_dir = "/data1/cympyc1785/caption/GenDoP/tartanair_output"
+    # root_dir = "/data1/cympyc1785/SceneData/DL3DV/scenes"
+    # export_dir = "/data1/cympyc1785/SceneData/DL3DV/scenes"
 
-    # # splits = sorted(os.listdir(arg.root_dir))
-    # splits = ["aria"]
-    # run_all_splits(process_one_scene, root_dir, export_dir, splits, config)
+    # root_dir = "/data1/cympyc1785/caption/GenDoP/SceneData/unseen/tartanair_dynamic_output_sampled_hard"
+    # export_dir = "/data1/cympyc1785/caption/GenDoP/SceneData/unseen/tartanair_dynamic_output_sampled_hard"
 
-    err_path = "/NHNHOME/WORKSPACE/0226010013_A/cympyc1785/caption/GenDoP/WorldTraj/scenesplat/errors.txt"
+    # root_dir = "/data1/cympyc1785/SceneData/unseen/scannet_dynamic_output_sampled_harder"
+    # export_dir = "/data1/cympyc1785/SceneData/unseen/scannet_dynamic_output_sampled_harder"
 
-    with open(err_path, "r") as f:
-        errors = f.readlines()
-        errors = [e.strip() for e in errors]
+    # root_dir = "/data1/cympyc1785/SceneData/unseen/tartanair_dynamic_output_sampled_harder"
+    # export_dir = "/data1/cympyc1785/SceneData/unseen/tartanair_dynamic_output_sampled_harder"
 
-    tasks = []
-    for error_scene_dir in errors:
-        tasks.append((error_scene_dir, "aria", os.path.basename(error_scene_dir)))
+    # root_dir = "/data1/cympyc1785/SceneData/unseen/tartanair_ours_sample_2"
+    # export_dir = "/data1/cympyc1785/SceneData/unseen/tartanair_ours_sample_2"
 
-    print(tasks)
-    
+    # scannet_output_sampled_100 은 split 레벨이 없어 상위 디렉토리를 root 로 쓴다
+    # root_dir = "/data3/cympyc1785"
+    # export_dir = "/data3/cympyc1785"
+
+    # arkitscenes: flat 구조라 상위 디렉토리를 root 로, splits=["scenes"]
+    # root_dir = "/data1/cympyc1785/SceneData/unseen/arkitscenes"
+    # export_dir = "/data1/cympyc1785/SceneData/unseen/arkitscenes"
+
+    # root_dir = "/data1/cympyc1785/SceneData/unseen/tartanair_output_sampled_100"
+    # export_dir = "/data1/cympyc1785/SceneData/unseen/tartanair_output_sampled_100"
+
+    # root_dir = "/data1/cympyc1785/SceneData/unseen/arkitscenes"
+    # export_dir = "/data1/cympyc1785/SceneData/unseen/arkitscenes"
+
+    # root_dir = "/data1/cympyc1785/SceneData/unseen/tartanair_output_sampled_100"
+    # export_dir = "/data1/cympyc1785/SceneData/unseen/tartanair_output_sampled_100"
+
+    # arkitscenes smallset_100 (flat): 상위 디렉토리를 root 로
+    # root_dir = "/data3/cympyc1785"
+    # export_dir = "/data3/cympyc1785"
+
+    # root_dir = "/data3/cympyc1785/tartanair_output_sampled_50"
+    # export_dir = "/data3/cympyc1785/tartanair_output_sampled_50"
+
+    # root_dir = "/data1/cympyc1785/SceneData/unseen/arkitscenes"
+    # export_dir = "/data1/cympyc1785/SceneData/unseen/arkitscenes"
+
+    # tartanair Easy_left 원본 100프레임 청크 (flat) → 상위 디렉토리를 root 로
+    root_dir = "/data3/cympyc1785"
+    export_dir = "/data3/cympyc1785"
+
+    # config 로 넘어오면 그 값을 쓴다 (병렬 실행/CLI override 용)
+    if config.get("root_dir"):
+        root_dir = str(config["root_dir"])
+    if config.get("export_dir"):
+        export_dir = str(config["export_dir"])
+
+    # split = "scannet_output"
+    # data_dir = os.path.join(root_dir, split)
+    # scene_name = "scene0000_00_07"
+    # scene_dir = os.path.join(data_dir, scene_name)
+    # task = (scene_dir, split, scene_name)
+    # input(task)
+    # process_one_scene(task, export_dir, config)
+    # exit()
+
+    # splits = sorted(os.listdir(root_dir))
+    # splits = ["scannet_output_sampled_100"]
+    # splits = ["scenes"]
+    # splits = ["smallset_sampled"]
+    # splits = ["Easy_left", "Easy_right", "Hard_left", "Hard_right"]
+    # splits = ["smallset_100"]
+    # splits = ["scannet_output_sampled_50"]
+    # splits = ["smallset_100"]
+    # splits = ["Easy_left", "Easy_right", "Hard_left", "Hard_right"]
+    # splits = ["smallset_sampled"]
+    splits = ["tartanair_output_orig"]
+    if config.get("splits"):
+        splits = [str(x) for x in config["splits"]]
+    # splits = ["Hard_left", "Hard_right"]
+    # splits = ["Easy_left"]
+    run_all_splits(process_one_scene, root_dir, export_dir, splits, config)
+
     # run_parallel_scenes(process_one_scene, tasks, export_dir, config, num_workers=4)
-    for task in tasks:
-        process_one_scene(task, export_dir, config)
 
 if __name__ == "__main__":
     launch_captioning()

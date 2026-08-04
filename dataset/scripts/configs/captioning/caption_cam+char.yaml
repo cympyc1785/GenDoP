@@ -14,9 +14,22 @@ reverse: false
 
 smoothing_window_size: 18
 min_chunk_size: 10
-fps: 10.0 # DL3DV 5, DynamicVerse 10 GenDop 30
+fps: 10.0 # 고정 (변경은 사용자 허락 후). DL3DV 5, DynamicVerse 10, GenDoP 30 참고값
 
 only_tagging: False
 segment_length: 49 # 49
 shuffle_taxonomy: False
+
+# 기존 산출물을 덮지 않고 재태깅할 때만 tmp 이름으로 바꾼다 (평시: prompts.json / tags)
 prompt_filename: prompts.json
+tags_dirname: tags
+tags_filename: camera_tags.json
+
+# null 이면 비중첩 (stride = segment_length). 48 을 주면 [0,49),[48,97),... 처럼
+# 1프레임 겹치는 AR grid 가 된다.
+segment_stride: null
+
+# null 이면 스크립트 하단 하드코딩 값을 쓴다. CLI override 로 병렬 실행할 때 지정.
+root_dir: null
+export_dir: null
+splits: null

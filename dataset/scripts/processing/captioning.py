@@ -1,3 +1,4 @@
+import os
 from time import sleep
 
 from openai import OpenAI
@@ -40,9 +41,13 @@ def call_gpt4_v(user_prompt, modelname, max_tokens=700):
     return response
 
 def call_local_model(user_prompt, model_name, max_tokens=700, verbose=False):
+    # 포트는 env GENDOP_LLM_PORT 로 바꿀 수 있다 (기본 22111).
+    # 두 데이터셋을 서로 다른 GPU/서버로 동시에 태깅할 때 사용.
+    _port = os.environ.get("GENDOP_LLM_PORT", "22111")
     client = OpenAI(
         # base_url="http://127.0.0.1:22002/v1",
-        base_url="http://127.0.0.1:22011/v1",
+        # base_url="http://127.0.0.1:22011/v1",
+        base_url=f"http://127.0.0.1:{_port}/v1",
         api_key="none"
     )
 
