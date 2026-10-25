@@ -30,7 +30,7 @@ class ShotTrajDataset(Dataset):
         
         basedirs = []
         
-        valid_txt = "DataDoP/train_valid.txt"
+        valid_txt = self.opt.valid_txt                  # [LatentCamVid R557] 기본값 = "DataDoP/train_valid.txt" (기존 동작)
         with open(valid_txt, 'r') as f:
             valid_list = f.readlines()
         valid_list = [x.strip() for x in valid_list]
@@ -111,7 +111,11 @@ class ShotTrajDataset(Dataset):
                 assert 'transform_matrix' in frame, "'transform_matrix' key missing in frame"
             
             indices = np.arange(len(frames))
-            input_view_indices = indices[:120:120//self.pose_length][:self.pose_length]
+            if self.opt.frames_exact:                       # [LatentCamVid R557] 미리 pose_length 로 리샘플한 json — 전 프레임을 순서대로
+                assert len(frames) == self.pose_length, f"frames_exact: {len(frames)} != {self.pose_length}"
+                input_view_indices = indices
+            else:
+                input_view_indices = indices[:120:120//self.pose_length][:self.pose_length]
 
             H, W = transforms_json['h'], transforms_json['w']
             Fx, Fy = transforms_json['fl_x'], transforms_json['fl_y']

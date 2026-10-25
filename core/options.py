@@ -56,6 +56,9 @@ class Options:
     use_scale_aug: bool = True
     # dataset path
     path: str = "DataDoP/train"
+    # [LatentCamVid R557] 학습 목록 파일 (기본은 기존 하드코딩 경로 그대로) · 프레임 수가 pose_length 와 같은 json 을 그대로 쓰기
+    valid_txt: str = "DataDoP/train_valid.txt"
+    frames_exact: bool = False
     
     ### training
     # workspace
