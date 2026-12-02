@@ -42,7 +42,7 @@ def call_gpt4_v(user_prompt, modelname, max_tokens=700):
 def call_local_model(user_prompt, model_name, max_tokens=700, verbose=False):
     client = OpenAI(
         # base_url="http://127.0.0.1:22002/v1",
-        base_url="http://127.0.0.1:22011/v1",
+        base_url="http://127.0.0.1:22111/v1",
         api_key="none"
     )
 
